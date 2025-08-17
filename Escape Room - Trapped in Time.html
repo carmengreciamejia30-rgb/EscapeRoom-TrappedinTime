@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Escape Room: Trapped in Time</title>
+    <!-- Tailwind CSS for modern styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #1f2937, #111827);
+            color: #d1d5db;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 1rem;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 800px;
+            background-color: #1a202c;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 15px rgba(0, 0, 0, 0.2);
+            padding: 2.5rem;
+            animation: fadeIn 0.8s ease-in-out;
+            min-height: 600px; /* Ensures a consistent height */
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .button {
+            transition: transform 0.2s, box-shadow 0.2s;
+            border-radius: 9999px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        .button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 10px rgba(0, 0, 0, 0.15);
+        }
+
+        .avatar-option {
+            transition: transform 0.2s, box-shadow 0.2s;
+            cursor: pointer;
+        }
+
+        .avatar-option:hover {
+            transform: scale(1.1);
+        }
+
+        .avatar-option.selected {
+            border: 4px solid #3b82f6;
+            box-shadow: 0 0 15px rgba(59, 130, 246, 0.7);
+        }
+
+        /* Transition Screen Animations */
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .gears-container {
+            position: relative;
+            width: 150px;
+            height: 150px;
+            margin: auto;
+        }
+
+        .gear {
+            position: absolute;
+            animation: spin 8s linear infinite;
+        }
+
+        .gear-small {
+            width: 60px;
+            height: 60px;
+            top: 20%;
+            left: 10%;
+            animation-direction: reverse;
+        }
+
+        .gear-large {
+            width: 100px;
+            height: 100px;
+            bottom: 10%;
+            right: 15%;
+        }
+
+        /* Confetti Animation */
+        @keyframes confetti-fall {
+            from { transform: translateY(-100vh) rotate(0deg); opacity: 1; }
+            to { transform: translateY(100vh) rotate(720deg); opacity: 0; }
+        }
+
+        .confetti {
+            position: absolute;
+            width: 10px;
+            height: 10px;
+            background-color: transparent;
+            border-radius: 50%;
+            animation: confetti-fall 5s linear infinite;
+        }
+
+        .confetti:nth-child(2n) { background-color: #fca5a5; left: 15%; animation-delay: 1s; }
+        .confetti:nth-child(3n) { background-color: #fcd34d; left: 30%; animation-delay: 2s; }
+        .confetti:nth-child(4n) { background-color: #86efac; left: 45%; animation-delay: 3s; }
+        .confetti:nth-child(5n) { background-color: #93c5fd; left: 60%; animation-delay: 4s; }
+        .confetti:nth-child(6n) { background-color: #a5b4fc; left: 75%; animation-delay: 0.5s; }
+        .confetti:nth-child(7n) { background-color: #f9a8d4; left: 90%; animation-delay: 2.5s; }
+        .confetti:nth-child(8n) { background-color: #fb923c; left: 5%; animation-delay: 1.5s; }
+        .confetti:nth-child(9n) { background-color: #e4e4e7; left: 50%; animation-delay: 3.5s; }
+        .confetti:nth-child(10n) { background-color: #67e8f9; left: 80%; animation-delay: 4.5s; }
+
+        .loading-spinner {
+            border: 8px solid #3b82f6;
+            border-top: 8px solid transparent;
+            border-radius: 50%;
+            width: 80px;
+            height: 80px;
+            animation: spin 1s linear infinite;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-gray-300">
+
+    <div id="game-container" class="game-container"></div>
+    <div id="modal-container" class="fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center p-4 hidden">
+        <div class="bg-gray-800 rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-xl font-bold text-white mb-4">Answer Explanation</h3>
+            <p id="modal-content" class="text-gray-300 mb-6"></p>
+            <button class="button bg-blue-600 text-white px-6 py-2 w-full" onclick="closeModal()">Close</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Game State Variables ---
+        let playerName = '';
+        let playerAvatar = '';
+        let lives = 5;
+        let score = 0;
+        let currentScenarioIndex = 0;
+        let currentQuestionIndex = 0;
+        
+        // --- Game Data ---
+        const avatars = ['🙂', '🤓', '🤖', '😎', '👩‍🚀', '🧙‍♂️', '🕵️‍♀️', '👩‍🎤'];
+
+        // Scenarios with questions using different tenses
+        let scenarios = [
+            {
+                story: 'You arrive in a quiet old village with horse carts and lanterns.',
+                questions: [
+                    {
+                        text: 'When I was a child, I ___ soccer every afternoon.',
+                        options: ['played', 'play', 'playing', 'plays'],
+                        correct: 0
+                    },
+                    {
+                        text: 'Yesterday at 6 p.m., they ___ dinner with friends.',
+                        options: ['have', 'had', 'were having', 'has'],
+                        correct: 2
+                    },
+                    {
+                        text: 'While she ___ a book, her brother watched TV.',
+                        options: ['read', 'was reading', 'reads', 'reading'],
+                        correct: 1
+                    }
+                ]
+            },
+            {
+                story: 'You appear in a crowded marketplace full of people, cars, and cell phones.',
+                questions: [
+                    {
+                        text: 'Nowadays, many people ___ to work by car.',
+                        options: ['go', 'went', 'goes', 'going'],
+                        correct: 0
+                    },
+                    {
+                        text: 'Look! The children ___ with a ball in the park.',
+                        options: ['played', 'play', 'are playing', 'plays'],
+                        correct: 2
+                    },
+                    {
+                        text: 'She usually ___ coffee in the morning.',
+                        options: ['is drinking', 'drank', 'drinks', 'drink'],
+                        correct: 2
+                    }
+                ]
+            },
+            {
+                story: 'You land in a futuristic city with flying cars and robots.',
+                questions: [
+                    {
+                        text: 'In a few years, people ___ vacations in space.',
+                        options: ['will take', 'takes', 'took', 'taking'],
+                        correct: 0
+                    },
+                    {
+                        text: 'They are going to ___ a new hospital in this town.',
+                        options: ['builds', 'build', 'building', 'built'],
+                        correct: 1
+                    },
+                    {
+                        text: 'I think it ___ tomorrow.',
+                        options: ['rain', 'is going to rain', 'rains', 'raining'],
+                        correct: 1
+                    }
+                ]
+            },
+            {
+                story: 'You open a golden door. Hundreds of clocks float around you, ticking at different speeds.',
+                questions: [
+                    {
+                        text: '___, people used candles to light their homes.',
+                        options: ['In the past', 'Nowadays', 'Soon', 'In the future'],
+                        correct: 0
+                    },
+                    {
+                        text: '___, students are studying with computers and smartphones.',
+                        options: ['A long time ago', 'Currently', 'Fifty years ago', 'In the 20th century'],
+                        correct: 1
+                    },
+                    {
+                        text: '___, people will probably live on Mars.',
+                        options: ['By 2043', 'Yesterday', 'These days', 'In the present'],
+                        correct: 0
+                    }
+                ]
+            }
+        ];
+        
+
+        // --- Gemini API Functionality ---
+        async function generateNewQuestions() {
+            // Show loading screen while generating
+            gameContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-center flex-grow">
+                    <div class="loading-spinner"></div>
+                    <p class="mt-8 text-2xl font-bold text-white animate-pulse">
+                        Generando una nueva misión en el tiempo...
+                    </p>
+                    <p class="mt-4 text-lg text-gray-400">
+                        Esto puede tomar un momento.
+                    </p>
+                </div>
+            `;
+
+            // Prompt for the LLM
+            const prompt = `You are a game master for a "Trapped in Time" escape room game. The player is a time traveler. Generate 5 unique scenarios for the game. Each scenario should have a short story and 3 multiple-choice questions about life and habits in a different time period. The time periods should be a mix of past, present, and future.
+
+            For each question, provide one correct answer and three incorrect but plausible answers. The correct answer should be clearly marked.
+
+            The output must be a valid JSON array of objects, with the following structure:
+            [
+              {
+                "story": "A short description of the time period/scenario.",
+                "questions": [
+                  {
+                    "text": "The question text.",
+                    "options": ["Option 1", "Option 2", "Option 3", "Option 4"],
+                    "correct": 0 // Index of the correct option (0-3)
+                  },
+                  { ... another question ... },
+                  { ... another question ... }
+                ]
+              },
+              { ... another scenario ... }
+            ]
+            
+            Ensure the generated JSON is correct and contains no extra text or explanations.`;
+            
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }],
+                generationConfig: {
+                    responseMimeType: "application/json",
+                    responseSchema: {
+                        type: "ARRAY",
+                        items: {
+                            type: "OBJECT",
+                            properties: {
+                                "story": { "type": "STRING" },
+                                "questions": {
+                                    "type": "ARRAY",
+                                    "items": {
+                                        "type": "OBJECT",
+                                        "properties": {
+                                            "text": { "type": "STRING" },
+                                            "options": {
+                                                "type": "ARRAY",
+                                                "items": { "type": "STRING" }
+                                            },
+                                            "correct": { "type": "NUMBER" }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            };
+
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            let attempts = 0;
+            const maxAttempts = 5;
+            let success = false;
+
+            while (attempts < maxAttempts && !success) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API error: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result.candidates && result.candidates.length > 0 &&
+                        result.candidates[0].content && result.candidates[0].content.parts &&
+                        result.candidates[0].content.parts.length > 0) {
+                        const jsonText = result.candidates[0].content.parts[0].text;
+                        scenarios = JSON.parse(jsonText);
+                        success = true;
+                    } else {
+                        throw new Error("Invalid API response format.");
+                    }
+                } catch (error) {
+                    console.error("Error generating content, retrying...", error);
+                    attempts++;
+                    const delay = Math.pow(2, attempts) * 1000;
+                    if (attempts < maxAttempts) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+            }
+
+            if (success) {
+                startGame();
+            } else {
+                alert("Failed to generate new questions. Please try again.");
+                renderStartScreen();
+            }
+        }
+
+        async function visualizeScenario() {
+            const visualizeButton = document.getElementById('visualize-button');
+            const imageContainer = document.getElementById('image-container');
+            const scenarioStory = scenarios[currentScenarioIndex].story;
+
+            visualizeButton.disabled = true;
+            visualizeButton.textContent = 'Generating...';
+
+            imageContainer.innerHTML = `<div class="loading-spinner"></div>`;
+
+            // Prompt for the image generation model
+            const prompt = `Create a realistic image of a scene from a time travel adventure. The scene is described as: "${scenarioStory}". The style should be realistic and cinematic. The image should be in landscape format.`;
+            
+            const payload = { instances: { prompt: prompt }, parameters: { "sampleCount": 1} };
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict?key=${apiKey}`;
+            
+            let attempts = 0;
+            const maxAttempts = 5;
+            let success = false;
+
+            while (attempts < maxAttempts && !success) {
+                try {
+                    const response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`API error: ${response.status} ${response.statusText}`);
+                    }
+
+                    const result = await response.json();
+                    
+                    if (result.predictions && result.predictions.length > 0 && result.predictions[0].bytesBase64Encoded) {
+                        const imageUrl = `data:image/png;base64,${result.predictions[0].bytesBase64Encoded}`;
+                        imageContainer.innerHTML = `<img src="${imageUrl}" alt="Visualización del escenario" class="mt-4 w-full h-auto rounded-lg shadow-lg">`;
+                        success = true;
+                    } else {
+                        throw new Error("Invalid API response format.");
+                    }
+                } catch (error) {
+                    console.error("Error generating image, retrying...", error);
+                    attempts++;
+                    const delay = Math.pow(2, attempts) * 1000;
+                    if (attempts < maxAttempts) {
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                    }
+                }
+            }
+
+            visualizeButton.textContent = 'Visualize Scenario ✨';
+            visualizeButton.disabled = false;
+
+            if (!success) {
+                imageContainer.innerHTML = `<p class="text-red-400 mt-4">Error generating image. Please try again.</p>`;
+            }
+        }
+
+        async function explainAnswer(selectedIndex) {
+            const question = scenarios[currentScenarioIndex].questions[currentQuestionIndex];
+            const selectedOption = question.options[selectedIndex];
+            const correctOption = question.options[question.correct];
+            
+            const prompt = `Provide a short and friendly explanation in simple English with A2 vocabulary of why "${correctOption}" is the correct answer to the question "${question.text}". If the user selected "${selectedOption}", also briefly explain why their choice was incorrect.`;
+            
+            const payload = {
+                contents: [{ role: "user", parts: [{ text: prompt }] }]
+            };
+            
+            const apiKey = "";
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+
+            try {
+                const response = await fetch(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+                const result = await response.json();
+                const explanation = result?.candidates?.[0]?.content?.parts?.[0]?.text || "Failed to generate an explanation. Please try again.";
+                
+                document.getElementById('modal-content').textContent = explanation;
+                document.getElementById('modal-container').classList.remove('hidden');
+            } catch (error) {
+                console.error("Error generating explanation:", error);
+                document.getElementById('modal-content').textContent = "An error occurred while generating the explanation.";
+                document.getElementById('modal-container').classList.add('hidden');
+            }
+        }
+
+        function closeModal() {
+            document.getElementById('modal-container').classList.add('hidden');
+        }
+
+        // --- Game Rendering Functions ---
+        const gameContainer = document.getElementById('game-container');
+
+        function renderStartScreen() {
+            gameContainer.innerHTML = `
+                <div class="text-center">
+                    <h1 class="text-5xl md:text-6xl font-extrabold text-blue-400 mb-2 drop-shadow-lg">Escape Room</h1>
+                    <h2 class="text-3xl font-bold mb-8 text-white drop-shadow-md">Trapped in Time</h2>
+                    <p class="text-lg md:text-xl leading-relaxed mb-6">
+                        You are a traveler who broke the Time Machine. To escape, you must answer questions about life in different moments. Be careful—you only have <span class="text-red-500 font-bold">5 lives</span>!
+                    </p>
+                </div>
+                <div class="mt-auto">
+                    <div class="mb-6">
+                        <label for="traveler-name" class="block text-xl font-semibold text-gray-200 mb-2">Type your traveler name:</label>
+                        <input type="text" id="traveler-name" placeholder="Your name" class="w-full p-3 rounded-lg bg-gray-700 text-white placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all">
+                    </div>
+                    <div class="mb-6">
+                        <p class="text-xl font-semibold text-gray-200 mb-2">Choose an avatar:</p>
+                        <div class="grid grid-cols-4 gap-4 sm:grid-cols-8 justify-items-center">
+                            ${avatars.map(avatar => `<div class="avatar-option text-5xl md:text-6xl p-2 rounded-xl border-4 border-transparent cursor-pointer" onclick="selectAvatar('${avatar}')">${avatar}</div>`).join('')}
+                        </div>
+                    </div>
+                    <div class="flex flex-col sm:flex-row justify-center gap-4">
+                        <button id="start-button" class="button bg-blue-600 text-white px-8 py-4 font-bold text-xl uppercase tracking-wider hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all" onclick="startGame()" disabled>
+                            Start the Mission
+                        </button>
+                        <button id="generate-button" class="button bg-purple-600 text-white px-8 py-4 font-bold text-xl uppercase tracking-wider hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed transition-all" onclick="generateNewQuestions()">
+                            Generate New Questions ✨
+                        </button>
+                    </div>
+                    <div class="mt-8 text-center text-sm text-gray-500">
+                        Author: Carmen Grecia Mejía Guzmán
+                    </div>
+                </div>
+            `;
+            // Add event listener to input to enable start button
+            const nameInput = document.getElementById('traveler-name');
+            nameInput.addEventListener('input', checkStartButton);
+            nameInput.addEventListener('keyup', (e) => {
+                if (e.key === 'Enter') {
+                    startGame();
+                }
+            });
+            // Update the state of the generate button based on name/avatar
+            checkStartButton();
+        }
+
+        function renderTransitionScreen() {
+            gameContainer.innerHTML = `
+                <div class="flex flex-col items-center justify-center text-center flex-grow">
+                    <p class="text-4xl md:text-5xl font-bold text-yellow-400 mb-8 animate-pulse">⚡ The time machine shakes...</p>
+                    <p class="text-2xl mb-12 text-white">You travel to a new moment in time!</p>
+                    <div class="gears-container">
+                        <svg class="gear gear-large text-blue-500 drop-shadow-lg" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm6.2 13.9a1 1 0 01-1.4 1.4l-2.6-2.6a1 1 0 010-1.4l2.6-2.6a1 1 0 011.4 1.4L15.4 14l2.8 2.8zM5.8 8.1a1 1 0 011.4-1.4l2.6 2.6a1 1 0 010 1.4l-2.6 2.6a1 1 0 01-1.4-1.4l2.8-2.8zM12 13a1 1 0 111-1 1 1 0 01-1 1zm-4.2-2.9a1 1 0 011.4 1.4l-2.6 2.6a1 1 0 01-1.4-1.4l2.6-2.6a1 1 0 011.4 0zm8.4 0a1 1 0 01-1.4-1.4l2.6-2.6a1 1 0 011.4 1.4l-2.6 2.6a1 1 0 01-1.4 0z"/>
+                        </svg>
+                        <svg class="gear gear-small text-blue-400" fill="currentColor" viewBox="0 0 24 24">
+                            <path d="M12 2a10 10 0 1010 10A10 10 0 0012 2zm6.2 13.9a1 1 0 01-1.4 1.4l-2.6-2.6a1 1 0 010-1.4l2.6-2.6a1 1 0 011.4 1.4L15.4 14l2.8 2.8zM5.8 8.1a1 1 0 011.4-1.4l2.6 2.6a1 1 0 010 1.4l-2.6 2.6a1 1 0 01-1.4-1.4l2.8-2.8zM12 13a1 1 0 111-1 1 1 0 01-1 1zm-4.2-2.9a1 1 0 011.4 1.4l-2.6 2.6a1 1 0 01-1.4-1.4l2.6-2.6a1 1 0 011.4 0zm8.4 0a1 1 0 01-1.4-1.4l2.6-2.6a1 1 0 011.4 1.4l-2.6 2.6a1 1 0 01-1.4 0z"/>
+                        </svg>
+                    </div>
+                </div>
+                <div class="mt-auto flex justify-center">
+                    <button class="button bg-blue-600 text-white px-8 py-4 font-bold text-xl uppercase tracking-wider hover:bg-blue-700 transition-all" onclick="nextScenario()">
+                        Enter Next Scenario
+                    </button>
+                </div>
+                <div class="mt-8 text-center text-sm text-gray-500">
+                    Author: Carmen Grecia Mejía Guzmán
+                </div>
+            `;
+        }
+        
+        function renderScenarioScreen() {
+            if (lives <= 0) {
+                renderGameOverScreen();
+                return;
+            }
+            if (currentScenarioIndex >= scenarios.length) {
+                renderVictoryScreen();
+                return;
+            }
+
+            const scenario = scenarios[currentScenarioIndex];
+            const question = scenario.questions[currentQuestionIndex];
+            const livesHtml = '❤️'.repeat(lives);
+
+            gameContainer.innerHTML = `
+                <div class="flex justify-between items-center mb-6">
+                    <div class="text-xl font-bold">${playerName} ${playerAvatar}</div>
+                    <div class="text-2xl md:text-3xl">${livesHtml}</div>
+                </div>
+                <div class="flex-grow flex flex-col justify-center">
+                    <p class="text-lg md:text-xl font-semibold mb-6 text-gray-400">
+                        ${scenario.story}
+                    </p>
+                    <div class="flex justify-center mb-4">
+                        <button id="visualize-button" class="button bg-green-600 text-white px-6 py-3 font-bold text-md uppercase hover:bg-green-700 transition-all" onclick="visualizeScenario()">
+                            Visualize Scenario ✨
+                        </button>
+                    </div>
+                    <div id="image-container" class="mb-6 flex justify-center items-center"></div>
+                    <div id="question-box" class="p-6 bg-gray-800 rounded-xl shadow-lg border border-gray-700 mb-6">
+                        <p class="text-2xl font-bold mb-4 text-white">${question.text}</p>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            ${question.options.map((option, index) => `
+                                <button class="button bg-gray-700 text-white p-4 text-left rounded-lg text-lg font-medium hover:bg-gray-600 transition-colors" onclick="checkAnswer(${index}, this)">
+                                    ${String.fromCharCode(97 + index)}) ${option}
+                                </button>
+                            `).join('')}
+                        </div>
+                    </div>
+                    <div class="flex justify-center mt-4 hidden" id="explanation-button-container">
+                        <button class="button bg-purple-600 text-white px-6 py-3 font-bold text-md uppercase hover:bg-purple-700 transition-all" onclick="explainAnswer(${currentQuestionIndex})">
+                            Explain Answer ✨
+                        </button>
+                    </div>
+                    <p id="feedback-message" class="text-center text-xl font-bold transition-all duration-300"></p>
+                </div>
+                <div class="mt-8 text-center text-sm text-gray-500">
+                    Author: Carmen Grecia Mejía Guzmán
+                </div>
+            `;
+        }
+
+        function renderVictoryScreen() {
+            gameContainer.innerHTML = `
+                <div class="confetti" style="left: 10%; background-color: #f87171;"></div>
+                <div class="confetti" style="left: 20%; background-color: #fb923c; animation-delay: 1.5s;"></div>
+                <div class="confetti" style="left: 30%; background-color: #fcd34d;"></div>
+                <div class="confetti" style="left: 40%; background-color: #86efac; animation-delay: 2.5s;"></div>
+                <div class="confetti" style="left: 50%; background-color: #93c5fd;"></div>
+                <div class="confetti" style="left: 60%; background-color: #c4b5fd; animation-delay: 1s;"></div>
+                <div class="confetti" style="left: 70%; background-color: #e879f9; animation-delay: 3s;"></div>
+                <div class="confetti" style="left: 80%; background-color: #f472b6;"></div>
+                <div class="confetti" style="left: 90%; background-color: #4ade80; animation-delay: 2s;"></div>
+                
+                <div class="text-center flex-grow flex flex-col justify-center items-center">
+                    <h1 class="text-5xl md:text-6xl font-extrabold text-white mb-6 animate-pulse">✨ Congratulations! ✨</h1>
+                    <div class="text-9xl mb-4 animate-bounce">${playerAvatar}</div>
+                    <p class="text-3xl md:text-4xl font-bold text-blue-400 mb-6">
+                        ${playerName}!
+                    </p>
+                    <p class="text-2xl mb-8 leading-relaxed">You fixed the Time Machine and escaped!</p>
+                    <div class="p-6 bg-gray-800 rounded-lg shadow-lg">
+                        <p class="text-2xl font-semibold mb-2">Score: <span class="text-yellow-400">${score}</span></p>
+                        <p class="text-2xl font-semibold">Lives Remaining: <span class="text-red-500">${lives} ❤️</span></p>
+                    </div>
+                </div>
+                <div class="mt-8 text-center text-sm text-gray-500">
+                    Author: Carmen Grecia Mejía Guzmán
+                </div>
+            `;
+        }
+
+        function renderGameOverScreen() {
+             gameContainer.innerHTML = `
+                <div class="text-center flex-grow flex flex-col justify-center items-center">
+                    <h1 class="text-5xl md:text-6xl font-extrabold text-red-500 mb-6 animate-pulse">Game Over!</h1>
+                    <div class="text-9xl mb-4">💀</div>
+                    <p class="text-2xl font-semibold text-white mb-8">You ran out of lives and are trapped in time forever!</p>
+                    <button class="button bg-blue-600 text-white px-8 py-4 font-bold text-xl uppercase tracking-wider hover:bg-blue-700 transition-all" onclick="resetGame()">
+                        Try Again
+                    </button>
+                </div>
+                <div class="mt-8 text-center text-sm text-gray-500">
+                    Author: Carmen Grecia Mejía Guzmán
+                </div>
+            `;
+        }
+
+        // --- Game Logic Functions ---
+        function checkStartButton() {
+            const nameInput = document.getElementById('traveler-name');
+            const startButton = document.getElementById('start-button');
+            const generateButton = document.getElementById('generate-button');
+            const hasName = nameInput.value.trim().length > 0;
+            const hasAvatar = playerAvatar !== '';
+            
+            // Start button disabled if no name or avatar
+            startButton.disabled = !(hasName && hasAvatar);
+            
+            // Generate button enabled if there's a name
+            generateButton.disabled = !hasName;
+        }
+
+        function selectAvatar(avatar) {
+            playerAvatar = avatar;
+            document.querySelectorAll('.avatar-option').forEach(el => {
+                el.classList.remove('selected');
+            });
+            event.target.classList.add('selected');
+            checkStartButton();
+        }
+
+        function startGame() {
+            playerName = document.getElementById('traveler-name').value.trim();
+            if (playerName && playerAvatar) {
+                // Initial transition to the first scenario
+                lives = 5;
+                score = 0;
+                currentScenarioIndex = 0;
+                currentQuestionIndex = 0;
+                renderTransitionScreen();
+            }
+        }
+
+        function nextScenario() {
+            if (currentScenarioIndex < scenarios.length) {
+                // If there are more questions in the current scenario
+                if (currentQuestionIndex < scenarios[currentScenarioIndex].questions.length) {
+                    renderScenarioScreen();
+                } else {
+                    // All questions in the current scenario are answered, move to the next
+                    currentScenarioIndex++;
+                    currentQuestionIndex = 0;
+                    if (currentScenarioIndex < scenarios.length) {
+                        renderTransitionScreen();
+                    } else {
+                        renderVictoryScreen();
+                    }
+                }
+            } else {
+                renderVictoryScreen();
+            }
+        }
+
+        function checkAnswer(selectedIndex, button) {
+            const question = scenarios[currentScenarioIndex].questions[currentQuestionIndex];
+            const feedbackMessage = document.getElementById('feedback-message');
+            const questionBox = document.getElementById('question-box');
+            
+            // Disable all buttons to prevent multiple clicks
+            Array.from(questionBox.getElementsByTagName('button')).forEach(btn => btn.disabled = true);
+
+            if (selectedIndex === question.correct) {
+                score++;
+                feedbackMessage.textContent = '¡Correcto!';
+                feedbackMessage.classList.add('text-green-400');
+                feedbackMessage.classList.remove('text-red-400');
+                button.classList.add('bg-green-600');
+            } else {
+                lives--;
+                feedbackMessage.textContent = '¡Incorrecto!';
+                feedbackMessage.classList.add('text-red-400');
+                feedbackMessage.classList.remove('text-green-400');
+                button.classList.add('bg-red-600');
+                // Highlight the correct answer
+                const correctButton = Array.from(questionBox.getElementsByTagName('button'))[question.correct];
+                if (correctButton) {
+                    correctButton.classList.add('bg-green-600');
+                }
+            }
+
+            // Show the explanation button
+            document.getElementById('explanation-button-container').classList.remove('hidden');
+
+            // Move to the next question or scenario after a delay
+            setTimeout(() => {
+                currentQuestionIndex++;
+                if (lives <= 0) {
+                    renderGameOverScreen();
+                } else if (currentQuestionIndex < scenarios[currentScenarioIndex].questions.length) {
+                    renderScenarioScreen();
+                } else {
+                    nextScenario();
+                }
+            }, 5000);
+        }
+        
+        function resetGame() {
+            playerName = '';
+            playerAvatar = '';
+            lives = 5;
+            score = 0;
+            currentScenarioIndex = 0;
+            currentQuestionIndex = 0;
+            renderStartScreen();
+        }
+
+        // --- Initial Call ---
+        window.onload = function() {
+            renderStartScreen();
+        };
+
+    </script>
+</body>
+</html>
